@@ -1,6 +1,7 @@
 services:
   waha:
-    image: ${WAHA_IMAGE:?define WAHA_IMAGE (pin by digest)}
+    # Updated by .github/workflows/waha-image-update.yaml (pull request, never automatic)
+    image: devlikeapro/waha:gows-2026.11.1@sha256:21fe3a3be3f500764ab7705609ad045e147845726423e896a90f7ba4ca179b76
     container_name: ${WAHA_CONTAINER_NAME:-waha}
     restart: unless-stopped
     dns:
