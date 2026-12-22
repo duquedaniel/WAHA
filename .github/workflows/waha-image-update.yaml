@@ -1,0 +1,57 @@
+name: WAHA image update
+
+# Opens a pull request when a newer WAHA gows image exists.
+# Nothing is deployed until the pull request is merged.
+on:
+  schedule:
+    # Days 1 and 15 of each month, 07:23 UTC
+    - cron: '23 7 1,15 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: waha-image-update
+
+jobs:
+  update:
+    if: github.repository == 'duquedaniel/WAHA'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check for a newer image
+        id: image
+        run: bash deploy/portainer/update-waha-image.sh
+
+      - name: Open pull request
+        if: steps.image.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT: ${{ steps.image.outputs.current }}
+          LATEST: ${{ steps.image.outputs.latest }}
+        run: |
+          branch="waha-image/$LATEST"
+          # Open or closed: never propose the same version twice
+          count=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state all --json number --jq length)
+          if [[ "$count" != "0" ]]; then
+            echo "Pull request for $LATEST already exists, nothing to do"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -am "[core] deploy: WAHA $CURRENT -> $LATEST"
+          git push --force origin "$branch"
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base main \
+            --head "$branch" \
+            --title "WAHA $CURRENT -> $LATEST" \
+            --body "New WAHA gows image. Merging deploys it to production through Portainer polling and restarts WAHA briefly.
+
+          Release notes: https://github.com/devlikeapro/waha/releases"
